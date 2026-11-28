@@ -1,11 +1,3 @@
-[submodule "gb-recompiled"]
-	path = gb-recompiled
-	url = https://github.com/mstan/gbrecompiled.git
-	ignore = all
-[submodule "recomp-ui"]
-	path = recomp-ui
-	url = https://github.com/RetroPortingToolKit/recomp-ui.git
-	ignore = all
-[submodule "disasm/marioland2"]
-	path = disasm/marioland2
-	url = https://github.com/froggestspirit/marioland2
+[submodule "gbcllr"]
+	path = gbcllr
+	url = https://github.com/mstan/gbcllr.git

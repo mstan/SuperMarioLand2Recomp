@@ -129,6 +129,8 @@ def guard(stage, original):
 
 
 def package(args):
+    for name in ("build", "engine", "rom", "tools", "output"):
+        setattr(args, name, getattr(args, name).resolve())
     manifest = json.loads((ROOT / "games.json").read_text())
     expected = manifest["games"]["sml2"]["sha256"]
     require(digest(args.rom) == expected, "Use the exact original image recorded in games.json")

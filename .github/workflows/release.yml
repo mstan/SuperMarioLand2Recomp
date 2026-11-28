@@ -1,193 +1,103 @@
-# Release build for the three supported desktop targets.
-#
-# snesrecomp's game repos have no release workflow to mirror — releases there
-# are cut by hand from a developer machine (see SuperMarioWorldRecomp's
-# RELEASE.md). This is the first one, so it deliberately runs exactly the same
-# three scripts a developer runs locally rather than reimplementing them in
-# YAML; if a job here is green, the local command is green too.
-#
-# ROM POLICY. A GB recomp game has no committed source tree: generated/ and
-# generated_dx/ come out of gbrecomp and need the cart. CI therefore needs the
-# supported ROM, and it can only come from a repository secret:
-#
-#     gh secret set SML2_ROM_B64 --repo mstan/SuperMarioLand2Recomp \
-#        < <(base64 -w0 "roms/Super Mario Land 2 - 6 Golden Coins (UE) (V1.0) [!].gb")
-#
-# Every job decodes it, checks CRC32 D5EC24E4, and refuses to continue if the
-# secret is absent or wrong. The ROM never reaches an artifact: each packaging
-# script sweeps its output for ROM-shaped files and for that CRC before writing
-# an archive.
-#
-# SUBMODULES. gb-recompiled and recomp-ui are public
-# (github.com/mstan/gbrecompiled, github.com/mstan/recomp-ui) and .gitmodules
-# points at https:// URLs, so actions/checkout clones them with the default
-# token. Should either ever be made private, this workflow needs a deploy key
-# (ssh-key: on actions/checkout) instead.
-name: release
+name: Native Windows package
 
-# Manual until the SML2_ROM_B64 secret is provisioned; releases are cut from a
-# developer machine (RELEASE.md) and uploaded with `gh release create`. Switch
-# back to `push: tags: ['v*']` once the secret exists.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build (e.g. 0.1.0)'
-        required: true
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to stamp (defaults to the VERSION file)'
+        description: Version (blank uses VERSION)
         required: false
+        type: string
+      native_data_url:
+        description: HTTPS URL of the qualified F18 presentation archive
+        required: true
+        type: string
+      native_data_sha256:
+        description: SHA256 of that archive
+        required: true
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
-    name: windows-x64 zip
     runs-on: windows-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
+      - name: Prepare isolated build directories
+        shell: pwsh
+        run: |
+          if ([IO.Path]::GetPathRoot($env:RUNNER_TEMP) -eq 'C:\') { throw 'Use a non-C build workspace.' }
+          if ([IO.Path]::GetPathRoot($env:GITHUB_WORKSPACE) -eq 'C:\') { throw 'Use a non-C source workspace.' }
+          foreach ($name in @('TEMP','TMP','TMPDIR','APPDATA','LOCALAPPDATA','XDG_CACHE_HOME')) {
+            $path = Join-Path $env:RUNNER_TEMP "sml2-native/$name"
+            New-Item -ItemType Directory -Path $path | Out-Null
+            [Environment]::SetEnvironmentVariable($name, $path)
+            "$name=$path" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: msys2/setup-msys2@v2
         id: msys2
         with:
           msystem: MINGW64
+          location: ${{ runner.temp }}/sml2-native/msys64
+          cache: false
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-zlib
-
-      - name: Stage the supported ROM
+            mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils
+            mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-SDL2 mingw-w64-x86_64-zlib
+            mingw-w64-x86_64-angleproject mingw-w64-x86_64-openssl
+      - name: Validate private native inputs
         shell: pwsh
         env:
           ROM_B64: ${{ secrets.SML2_ROM_B64 }}
+          NATIVE_DATA_URL: ${{ inputs.native_data_url }}
+          NATIVE_DATA_SHA256: ${{ inputs.native_data_sha256 }}
         run: |
-          if (-not $env:ROM_B64) {
-            throw 'Secret SML2_ROM_B64 is not set; generation cannot run. See .github/workflows/release.yml.'
-          }
-          New-Item -ItemType Directory -Path roms -Force | Out-Null
-          [IO.File]::WriteAllBytes(
-            "roms/Super Mario Land 2 - 6 Golden Coins (UE) (V1.0) [!].gb",
-            [Convert]::FromBase64String($env:ROM_B64))
-
-      - name: Build and package
+          if (-not $env:ROM_B64) { throw 'SML2_ROM_B64 must contain the original image recorded in games.json.' }
+          $private = Join-Path $env:RUNNER_TEMP 'sml2-native'
+          [IO.File]::WriteAllBytes((Join-Path $private 'original.gb'), [Convert]::FromBase64String($env:ROM_B64))
+          $manifest = Get-Content games.json -Raw | ConvertFrom-Json
+          if ((Get-FileHash (Join-Path $private 'original.gb')).Hash.ToLowerInvariant() -ne $manifest.games.sml2.sha256) { throw 'Wrong original image.' }
+          (Get-Item (Join-Path $private 'original.gb')).IsReadOnly = $true
+          if (([Uri]$env:NATIVE_DATA_URL).Scheme -ne 'https' -or $env:NATIVE_DATA_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Use an HTTPS presentation archive and its SHA256.' }
+          Write-Output "::add-mask::$env:NATIVE_DATA_URL"
+          Invoke-WebRequest -Uri $env:NATIVE_DATA_URL -OutFile (Join-Path $private 'presentation.zip')
+          if ((Get-FileHash (Join-Path $private 'presentation.zip')).Hash.ToLowerInvariant() -ne $env:NATIVE_DATA_SHA256.ToLowerInvariant()) { throw 'Presentation archive hash differs.' }
+          python scripts/package_native.py prepare-data --archive (Join-Path $private 'presentation.zip') --output (Join-Path $private 'presentation')
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build the pinned native SML2 target
         shell: pwsh
         run: |
-          $version = '${{ inputs.version }}'
-          # Not named $args: that is an automatic variable in PowerShell.
-          $scriptArgs = @('-ToolRoot', '${{ steps.msys2.outputs.msys2-location }}\mingw64\bin')
-          if ($version) { $scriptArgs += @('-Version', $version) }
-          ./make_release.ps1 @scriptArgs
-
+          $tool = '${{ steps.msys2.outputs.msys2-location }}/mingw64/bin'
+          $private = Join-Path $env:RUNNER_TEMP 'sml2-native'
+          $env:PATH = "$tool;$env:PATH"
+          cmake --fresh -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$tool/gcc.exe" "-DCMAKE_CXX_COMPILER=$tool/g++.exe" -DGAME=sml2 "-DGBCLLR_ROM=$private/original.gb" "-DGBCLLR_SML2_COLOR_DATA=$private/presentation" -DGBCLLR_HLE_ONLY=ON -DBUILD_TESTING=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-native --target game-launchers --parallel 2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage and verify the input-free archive
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: |
+          $tool = '${{ steps.msys2.outputs.msys2-location }}/mingw64/bin'
+          $env:PATH = "$tool;$env:PATH"
+          $version = $env:PACKAGE_VERSION
+          if (-not $version) { $version = (Get-Content VERSION -Raw).Trim() }
+          python scripts/package_native.py package --build build-native --engine gbcllr --tools $tool --rom (Join-Path $env:RUNNER_TEMP 'sml2-native/original.gb') --version $version --output release-stage
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-x64
-          path: release-stage/*.zip
+          name: SuperMarioLand2Recomp-windows-x64
+          path: release-stage/SuperMarioLand2Recomp-windows-x64-v*.zip
           if-no-files-found: error
-
-  linux:
-    name: linux-x86_64 AppImage
-    # Oldest supported runner: an AppImage links against the build host's
-    # glibc, so building on the newest Ubuntu would refuse to start on
-    # anything older.
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build pkg-config \
-            libsdl2-dev libgl1-mesa-dev \
-            patchelf file desktop-file-utils imagemagick python3 curl
-
-      - name: Stage the supported ROM
-        env:
-          ROM_B64: ${{ secrets.SML2_ROM_B64 }}
-        run: |
-          if [ -z "${ROM_B64:-}" ]; then
-            echo "Secret SML2_ROM_B64 is not set; generation cannot run." >&2
-            exit 1
-          fi
-          mkdir -p roms
-          printf '%s' "$ROM_B64" | base64 -d > "roms/Super Mario Land 2 - 6 Golden Coins (UE) (V1.0) [!].gb"
-
-      - name: Build and package
-        run: bash build-linux.sh ${{ inputs.version && format('--version {0}', inputs.version) || '' }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-x86_64
-          path: release-linux/*.AppImage
-          if-no-files-found: error
-
-  macos:
-    name: macos arm64 dmg
-    # NOTE: build-macos.sh has never been run on a Mac (see RELEASE.md). Treat
-    # the first green run of this job as the bring-up, not as a regression gate.
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: brew install cmake ninja sdl2 dylibbundler create-dmg
-
-      - name: Stage the supported ROM
-        env:
-          ROM_B64: ${{ secrets.SML2_ROM_B64 }}
-        run: |
-          if [ -z "${ROM_B64:-}" ]; then
-            echo "Secret SML2_ROM_B64 is not set; generation cannot run." >&2
-            exit 1
-          fi
-          mkdir -p roms
-          printf '%s' "$ROM_B64" | base64 -D > "roms/Super Mario Land 2 - 6 Golden Coins (UE) (V1.0) [!].gb"
-
-      - name: Build and package
-        run: bash build-macos.sh --arch arm64 --zip ${{ inputs.version && format('--version {0}', inputs.version) || '' }}
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-arm64
-          path: |
-            release-macos/*.dmg
-            release-macos/*.zip
-          if-no-files-found: error
-
-  publish:
-    name: draft release
-    # Only for a tag push, and only once every platform produced an artifact.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-
-      # Draft, never published automatically: the release notes and a real
-      # play-test on at least one platform are a human step (RELEASE.md).
-      - name: Create the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          find assets -type f -print
-          gh release create "${GITHUB_REF_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --draft \
-            --title "${GITHUB_REF_NAME}" \
-            --notes 'Draft — fill in the release notes before publishing.' \
-            $(find assets -type f | sort)
+          compression-level: 0

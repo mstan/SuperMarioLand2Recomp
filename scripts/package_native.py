@@ -61,6 +61,7 @@ def runtime_closure(stage, runtime, tools):
     pending = [stage / "gbcllr-run.exe"]
     dynamic = ["SDL2.dll", "libEGL.dll", "libGLESv2.dll", "zlib1.dll",
                "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"]
+    licensed = {name.lower() for name in dynamic} | {"libcrypto-3-x64.dll"}
     dynamic += [p.name for p in runtime.glob("*.dll")]
     system = Path(os.environ["WINDIR"]) / "System32"
     copied = set()
@@ -83,6 +84,8 @@ def runtime_closure(stage, runtime, tools):
             if name.lower().startswith(("api-ms-win-", "ext-ms-win-")) or (system / name).is_file():
                 continue
             include(name)
+    require(copied <= licensed, "A transitive runtime DLL needs an explicit license mapping: "
+            + ", ".join(sorted(copied - licensed)))
 
 
 def notices(stage, engine, build, tools):
@@ -136,10 +139,17 @@ def package(args):
     require(digest(args.rom) == expected, "Use the exact original image recorded in games.json")
     require(re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", args.version), "Invalid release version")
     require(git(args.engine, "rev-parse", "HEAD") == manifest["engine_revision"], "Engine source does not match the consumer pin")
+    require(not git(args.engine, "status", "--porcelain", "--untracked-files=no"), "Engine source has unqualified tracked changes")
     program = json.loads((args.build / "engine/program/program.json").read_text())
-    require(program.get("cartridges", [program])[0]["sha256"] == expected,
-            "Native producer must compile SML2 as its primary image")
+    cartridges = program.get("cartridges", [program])
+    require(len(cartridges) == 1 and cartridges[0]["sha256"] == expected,
+            "Native release producer must compile only SML2 as its primary image")
     cache = (args.build / "CMakeCache.txt").read_text()
+    root = re.search(r"^GBCLLR_ROOT:PATH=(.+)$", cache, re.M)
+    data = re.search(r"^GBCLLR_SML2_COLOR_DATA:PATH=(.+)$", cache, re.M)
+    require(root and Path(root[1]).resolve() == args.engine, "Build uses a different engine checkout")
+    require(data and digest(Path(data[1]) / "sml2_color_data.hpp") == HEADER_SHA256,
+            "Build does not use the qualified presentation data")
     for key, value in {"GBCLLR_HLE_ONLY": "ON", "GBCLLR_TIMER_SERVICE": "ELAPSED",
                        "GBCLLR_DISPLAY_SERVICE": "FRAME", "GBCLLR_PRESENTATION_SAMPLER": "HLE",
                        "GBCLLR_AUDIO_SERVICE": "OPERATION_DMG", "GBCLLR_NETPLAY": "ON", "GBCLLR_ICE": "ON"}.items():
@@ -188,6 +198,7 @@ def package(args):
                 output.write(path, slug + "/" + path.relative_to(stage).as_posix())
     with zipfile.ZipFile(archive) as output:
         require(output.testzip() is None, "Archive CRC failed")
+        require(len(output.namelist()) == len(records) + 1, "Archive entry count differs")
         require(all("\\" not in name and ".." not in Path(name).parts for name in output.namelist()), "Nonportable archive path")
         for name, expected_hash in records.items():
             require(hashlib.sha256(output.read(slug + "/" + name)).hexdigest() == expected_hash, "Archived payload differs")

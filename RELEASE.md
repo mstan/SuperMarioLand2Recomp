@@ -16,7 +16,7 @@ For the equivalent local route, initialize the pinned submodules and use the
 supported native CMake entry point:
 
 ```powershell
-cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release `
+cmake --fresh -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release `
   -DGAME=sml2 -DGBCLLR_ROM="/path/to/original/game.gb" `
   -DGBCLLR_SML2_COLOR_DATA="/path/to/qualified/f18" `
   -DGBCLLR_HLE_ONLY=ON -DBUILD_TESTING=OFF

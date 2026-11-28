@@ -80,7 +80,7 @@ jobs:
           $tool = '${{ steps.msys2.outputs.msys2-location }}/mingw64/bin'
           $private = Join-Path $env:RUNNER_TEMP 'sml2-native'
           $env:PATH = "$tool;$env:PATH"
-          cmake -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$tool/gcc.exe" "-DCMAKE_CXX_COMPILER=$tool/g++.exe" -DGAME=sml2 "-DGBCLLR_ROM=$private/original.gb" "-DGBCLLR_SML2_COLOR_DATA=$private/presentation" -DGBCLLR_HLE_ONLY=ON -DBUILD_TESTING=OFF
+          cmake --fresh -S . -B build-native -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$tool/gcc.exe" "-DCMAKE_CXX_COMPILER=$tool/g++.exe" -DGAME=sml2 "-DGBCLLR_ROM=$private/original.gb" "-DGBCLLR_SML2_COLOR_DATA=$private/presentation" -DGBCLLR_HLE_ONLY=ON -DBUILD_TESTING=OFF
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake --build build-native --target game-launchers --parallel 2
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

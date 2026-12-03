@@ -1,5 +1,8 @@
 {
-  "engine_revision": "12613d7433f107a06ab31ec5e314f1c39f51049f",
+  "format": 2,
+  "id": "super-mario-land-2",
+  "name": "Super Mario Land 2: 6 Golden Coins",
+  "engine_revision": "9b106fed6022183f889e809b03bf2c0f6d462280",
   "default": "sml2",
   "games": {
     "sml2": {

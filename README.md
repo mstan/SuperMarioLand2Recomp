@@ -1,33 +1,21 @@
 > *Dedicated to my good friend and mentor, Julien.*
 
-# Super Mario Land 2: 6 Golden Coins — Recompiled
+# Super Mario Land 2: 6 Golden Coins
 
-## Windows and Linux desktop CMake build
+Select your original English V1.0 cartridge in the shared launcher and choose Play. The app prepares DX artwork and color data automatically; the original cartridge stays unchanged.
 
-The desktop CMake entry point uses the gbcllr revision pinned in
-[`games.json`](games.json), the shared GB/GBC launcher and native presentation
-services. Gameplay executes the original cartridge unchanged. One runtime
-supports enhanced Fit/color presentation and stock play with the enhancement
-disabled in Mods. Existing saved mod/aspect choices and native saves are kept.
+Widescreen and DX color are available in Mods. Fit follows the window. Turning DX color off uses the original artwork. Stock and DX play keep separate in-game saves; previous saves can be copied automatically without changing their originals. Save states belong to the current build.
 
-Initialize the pinned engine and dependencies with `git submodule update --init --recursive`. Supply
-the original cartridge with SHA256
-`42045a1642f77b568534ab85b9db93c8a33d2b95c38ae84c987f497e8d52f97f` and the matching native color data described in the engine README. The color donor supplies presentation data; its guest code
-does not run in this desktop path. Requires CMake 3.24+, Ninja, Python 3.11+,
-SDL2/OpenGL and GCC or Clang with GNU C extensions (MinGW-w64 on Windows).
+The shared gbcllr engine owns the launcher, controls, Mods, native runtime, saves, builds and packaging. Game code comes from the original cartridge; DX guest code does not run.
+
+## Source build
+
+Initialize the pinned engine with `git submodule update --init --recursive`, then install its documented build dependencies and prepare an optimized review application:
 
 ```sh
-cmake -S . -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DGBCLLR_ROOT="/path/to/gbcllr" \
-  -DGBCLLR_ROM="/path/to/original/game.rom" \
-  -DGBCLLR_SML2_COLOR_DATA="/path/to/generated-sml2-color-data"
-cmake --build build-desktop --target game-launchers --parallel 1
+python gbcllr/tools/package_game.py --manifest games.json --rom sml2=/owned/sml2-v1.0.gb --build-dir build --review --output dist --jobs 8
 ```
 
-Open `Play.cmd` (Windows) or `Play.sh` (Linux) beside `gbcllr-run`. The title's
-native HLE instruction/audio/picture/clock profile is selected automatically;
-there is no backend choice to configure. Fresh enhanced profiles use Fit and
-color, while explicit saved choices remain authoritative. Save states are
-specific to the current build; native in-game saves remain supported.
+Windows applications include their local data reader and do not require a Python installation. Linux packaging has not been newly qualified by this migration.
 
-Native startup requires no boot ROM.
+Super Mario Land 2 DX artwork and presentation are by toruzz. The original DX readme is included with the engine's data resources. Nintendo owns the original game and artwork.

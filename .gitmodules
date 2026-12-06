@@ -1,6 +1,3 @@
 [submodule "gbcllr"]
 	path = gbcllr
 	url = https://github.com/mstan/gbcllr.git
-[submodule "disasm/marioland2"]
-	path = disasm/marioland2
-	url = https://github.com/froggestspirit/marioland2

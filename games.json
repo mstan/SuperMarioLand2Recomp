@@ -2,14 +2,19 @@
   "format": 2,
   "id": "super-mario-land-2",
   "name": "Super Mario Land 2: 6 Golden Coins",
-  "engine_revision": "9b106fed6022183f889e809b03bf2c0f6d462280",
+  "engine_revision": "993eb8cdd88a6ca0d0abb154b5e2d0aade58322c",
   "default": "sml2",
   "games": {
     "sml2": {
       "title": "Super Mario Land 2: 6 Golden Coins",
       "model": "dmg",
-      "sha256": "42045a1642f77b568534ab85b9db93c8a33d2b95c38ae84c987f497e8d52f97f",
-      "boxart": "assets/boxart/sml2.tga"
+      "sha256": "5450dce1bd0c073964c374b5b5b5729dce8d00f2e807892c34af32b8bce1392e",
+      "legacy_save": "Super_Mario_Land_2",
+      "legacy_dx_save": "Super_Mario_Land_2_DX",
+      "native_data": "sml2-dx",
+      "boxart": "assets/boxart/sml2.tga",
+      "mod": "builtin:sml2-adaptive",
+      "mod_author": "gbcllr contributors; DX artwork by toruzz"
     }
   }
 }

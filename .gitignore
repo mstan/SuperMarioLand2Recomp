@@ -1,45 +1,13 @@
-# build + recompiler output (regenerated locally from the ROM via gbrecomp)
-generated/
-generated_dx/
-generated_pre_launcher/
-build/
-logs/
-*.ppm
-# ROMs (copyrighted â€” users supply their own)
-roms/
+/build*/
+/dist/
+/roms/
+/generated*/
 *.gb
 *.gbc
-*.sgb
-# runtime/user state
 *.sav
 *.rtc
 *.state*
-rom.cfg
-runtime_prefs.ini
-imgui.ini
-keybinds.ini
 *.log
-logs_*.log
 *.tmp
-
-# python probe bytecode
 __pycache__/
 *.pyc
-_symtest_*/
-_symtest_*.toml
-
-# release packaging output
-release-stage/
-release-linux/
-release-macos/
-build-release-engine*/
-build-linux-*/
-build-macos-*/
-build-linux-prod/
-android/.gradle/
-android/.cxx/
-android/build/
-android/local.properties
-# Shared desktop CMake consumer; the engine is checked out separately.
-/build*/
-/gbcllr/

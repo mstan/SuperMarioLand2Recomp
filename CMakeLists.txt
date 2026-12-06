@@ -1,8 +1,0 @@
-cmake_minimum_required(VERSION 3.24)
-project(gbcllr_game_consumer LANGUAGES C CXX)
-set(GBCLLR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/gbcllr" CACHE PATH "Pinned gbcllr source checkout")
-if(NOT EXISTS "${GBCLLR_ROOT}/cmake/GBCLLRGame.cmake")
-  message(FATAL_ERROR "Initialize the pinned engine: git submodule update --init --recursive")
-endif()
-include("${GBCLLR_ROOT}/cmake/GBCLLRGame.cmake")
-gbcllr_game("${CMAKE_CURRENT_SOURCE_DIR}/games.json")

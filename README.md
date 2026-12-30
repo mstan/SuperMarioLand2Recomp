@@ -22,12 +22,6 @@ Super Mario Land 2 DX artwork and presentation are by toruzz. The original DX re
 
 ## License
 
-For this project's code covered by the [PolyForm Noncommercial License](LICENSE),
-[PERMISSIONS.md](PERMISSIONS.md) grants standing permission for voluntary
-donations, sponsorships, and advertising revenue, including support for broader
-development initiatives. Payment must not buy access to the software, games
-built with it, or their updates, features, or game content, including early access.
-
-Matthew Stanley has authority from the relevant copyright holders to grant
-these permissions for the project's PolyForm-covered code. Third-party
-components and code explicitly licensed under other terms retain those terms.
+The [MIT License](LICENSE) covers this project's original code, configuration, and documentation.
+The original game, box art, and DX artwork and presentation remain the property of their respective rights holders.
+Third-party components retain their own licenses and notices.
